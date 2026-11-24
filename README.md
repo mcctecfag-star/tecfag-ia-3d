@@ -31,6 +31,8 @@ Sala 3D onde a equipe de agentes de IA da Tecfag aparece trabalhando.
 
 Cada um é chamado pelo nome ("Rafa, …"), pela função ("Tráfego, …"), pelo assunto da mensagem ou quando o Claude usa a skill ou o conector daquela função (campos `gatilhos`, `skills` e `ferramentas` em `equipe.json`). Vários na mesma tarefa ("Rafa e Bia, …", ou quando outro entra pela skill ou pelo conector) vão para a sala de reunião; quem trabalha sozinho fica na própria mesa.
 
+**A sala:** as mesas ficam em ilhas por área, com plaquinha no chão (Criação, Mídia e auditoria, Dados e operação, Comercial, E-commerce), definidas em `ILHAS`, `COLUNAS`, `FILEIRAS` e `MESAS` no começo de `equipe-3d.html`. A sala de reunião tem 14 lugares. Os nomes só aparecem sobre quem está trabalhando, em reunião, esperando você ou acabou de concluir; os outros aparecem ao passar o mouse ou clicar.
+
 ## Como funciona
 
 - Os ganchos do Claude Code chamam `agentes-hook.js`, que atualiza `equipe.json` e `equipe.js` quando uma mensagem fala com um agente ("Tráfego, revisa...", "@dados ...", "manda a Curadoria ...").

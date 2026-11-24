@@ -227,27 +227,52 @@ const COR_STATUS = { trabalhando: 0xe3b448, esperando: 0xff8a5c, reuniao: 0xb18c
 const hex6 = n => '#' + n.toString(16).padStart(6, '0');
 
 // ---------- planta da sala ----------
-// Mesas em 2 fileiras de 4. Corredor entre as fileiras (CORR_Z), corredor da frente (FRENTE_Z)
-// e corredor lateral (CORR_X) que leva à sala de reunião e à copa, à direita.
-const MESAS = [];
-for (const z of [-3, 1.5]) for (const x of [-6, -3, 0, 3]) MESAS.push([x, z]);
-MESAS.push([-9, 1.5]);   // mesa 8, perto da entrada (Rotina)
-MESAS.push([-9, -3]);    // mesa 9, em frente ao jardim vertical (E-commerce)
-MESAS.push([-3, 4.3], [0, 4.3]);   // mesas 10 e 11, da revisão: na frente da fileira da frente
-MESAS.push([3, 4.3]);    // mesa 12, da auditoria (Manu): ao lado da Lê
-const CORR_Z = -0.6, FRENTE_Z = 5.8, CORR_X = 5.2;   // o corredor da frente passa na frente das mesas da revisão
+// Mesas em ilhas por área. Todas as ilhas usam as mesmas colunas (COLUNAS), assim quem sai da mesa
+// anda pelo vão entre as mesas sem atravessar ninguém. Corredor do fundo (CORR_Z), em frente à sala
+// de reunião; corredor da frente (FRENTE_Z), entre as duas faixas de ilhas, que leva ao ponto e ao descanso.
+const COLUNAS = [-9, -6.4, -1.8, .8, 5.4, 8];   // 3 pares: cada par é a largura de uma ilha
+const FILEIRAS = [.5, 3.3, 7.5];                 // 2 fileiras na primeira faixa de ilhas, 1 na segunda
+const ILHAS = [
+  { nome: 'CRIAÇÃO', x: -7.7, z: 4.75 },
+  { nome: 'MÍDIA E AUDITORIA', x: -.5, z: 4.75 },
+  { nome: 'DADOS E OPERAÇÃO', x: 6.7, z: 4.75 },
+  { nome: 'COMERCIAL', x: -7.7, z: 8.95 },
+  { nome: 'E-COMMERCE', x: -1.8, z: 8.95 }
+];
+// mesa de cada um, pelo número da mesa em equipe.json: [coluna, fileira]
+const MESAS = [
+  [2, 0],   // 0 Rafa  · mídia
+  [0, 0],   // 1 Bia   · criação
+  [1, 0],   // 2 Nina  · criação
+  [0, 2],   // 3 Léo   · comercial
+  [1, 2],   // 4 Duda  · comercial
+  [0, 1],   // 5 Caio  · criação
+  [4, 0],   // 6 Téo   · dados
+  [5, 0],   // 7 Ana   · dados
+  [4, 1],   // 8 Beto  · dados
+  [2, 2],   // 9 Vivi  · e-commerce
+  [1, 1],   // 10 Joy  · criação, ao lado do Caio
+  [3, 0],   // 11 Lê   · mídia, ao lado do Rafa
+  [2, 1],   // 12 Manu · mídia
+  [3, 1],   // 13 livre na mídia
+  [5, 1]    // 14 livre em dados
+].map(([c, f]) => [COLUNAS[c], FILEIRAS[f]]);
+const CORR_Z = -1.0, FRENTE_Z = 5.5, CORR_X = 7.4;
+// quem senta nas colunas da direita contorna a sala de reunião para ir ao fundo
+const aDireita = p => p.x > 5.8;
+const ateFundo = p => aDireita(p) ? [V(p.x, 0, CORR_Z), V(5.6, 0, CORR_Z), V(5.6, 0, FUNDO_Z)] : [V(p.x, 0, FUNDO_Z)];
 const PORTA = V(-11.6, 0, 5.6);
 const PONTO = V(-11.05, 0, 4.3);     // onde a pessoa para, de frente para o totem ao lado da porta
 const CAFE_PE = V(-7.7, 0, -5.75), SNACK_PE = V(-11.2, 0, -5.6), PIPOCA_PE = V(-9.45, 0, -5.75);   // de frente para a bancada da copa (fundo à esquerda)
 const FUNDO_Z = -5.0;   // corredor do fundo, entre as mesas e a copa
-// cadeira de cada um na sala de reunião (pela ordem da mesa): 4 na frente, 4 atrás, as cabeceiras
-// e mais uma de cada lado nas pontas da mesa, para a 11ª e a 12ª pessoa
-const ASSENTOS = [7.8, 8.6, 9.4, 10.2].map(x => ({ p: V(x, 0, -3.05), rot: Math.PI, frente: true }))
-  .concat([7.8, 8.6, 9.4, 10.2].map(x => ({ p: V(x, 0, -5.55), rot: 0, frente: false })))
-  .concat([{ p: V(7.0, 0, -4.3), rot: Math.PI / 2, cabeceira: true }])     // cabeceira, para a 9ª pessoa
-  .concat([{ p: V(11.0, 0, -4.3), rot: -Math.PI / 2, cabeceiraFundo: true }])   // outra cabeceira, para a 10ª
-  .concat([{ p: V(7.05, 0, -3.25), rot: Math.PI, frente: true }, { p: V(10.95, 0, -5.35), rot: 0, frente: false }])
-  .concat([{ p: V(10.95, 0, -3.25), rot: Math.PI, frente: true }]);   // 13ª pessoa (Manu), na outra ponta da frente
+// sala de reunião (vidro): de x 6.2 a 14.6, mesa comprida no meio
+const REUNIAO_X = 10.4;
+// cadeira de cada um na sala de reunião (pela ordem da mesa): 6 na frente, 6 atrás e as duas cabeceiras
+const LUGARES = [8.3, 9.14, 9.98, 10.82, 11.66, 12.5];
+const ASSENTOS = LUGARES.map(x => ({ p: V(x, 0, -3.05), rot: Math.PI, frente: true }))
+  .concat(LUGARES.map(x => ({ p: V(x, 0, -5.55), rot: 0, frente: false })))
+  .concat([{ p: V(7.2, 0, -4.3), rot: Math.PI / 2, cabeceira: true }])
+  .concat([{ p: V(13.6, 0, -4.3), rot: -Math.PI / 2, cabeceiraFundo: true }]);
 
 // ---------- relógio e expediente ----------
 // Para testar: ?hora=07:59 (e opcional &dia=1 a 5). ?demo=1 mostra status de exemplo.
@@ -289,15 +314,15 @@ host.appendChild(rotulos.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1622);
-scene.fog = new THREE.Fog(0x0b1622, 24, 44);
+scene.fog = new THREE.Fog(0x0b1622, 30, 56);
 
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 120);
-camera.position.set(9, 11, 17);
+camera.position.set(12, 15, 22);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.8, 0);
+controls.target.set(2, 0.8, 1.5);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.47;
-controls.minDistance = 3; controls.maxDistance = 30;
+controls.minDistance = 3; controls.maxDistance = 38;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -307,14 +332,14 @@ composer.addPass(new OutputPass());
 // ---------- luz ----------
 const hemi = new THREE.HemisphereLight(0xd6eeff, 0x24384a, 1.7); scene.add(hemi);
 const sol = new THREE.DirectionalLight(0xfff1dc, 1.9);
-sol.position.set(6, 14, 8); sol.castShadow = true;
+sol.position.set(8, 16, 10); sol.castShadow = true;
 sol.shadow.mapSize.set(2048, 2048);
-Object.assign(sol.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10, far: 40 });
+Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 13, bottom: -13, far: 46 });
 scene.add(sol);
 const luminarias = [];
 // sem luz de teto nas mesas: cada mesa tem seu abajur (criado junto com as mesas)
-const luzReuniao = new THREE.PointLight(0xe8e0ff, 8, 8, 1.4); luzReuniao.position.set(9, 3.2, -4.3); luzReuniao.userData.base = 8; scene.add(luzReuniao); luminarias.push(luzReuniao);
-const luzCopa = new THREE.PointLight(0xffc98a, 8, 9, 1.4); luzCopa.position.set(9, 3, 3.5); luzCopa.userData.base = 8; scene.add(luzCopa); luminarias.push(luzCopa);
+const luzReuniao = new THREE.PointLight(0xe8e0ff, 9, 10, 1.4); luzReuniao.position.set(REUNIAO_X, 3.2, -4.3); luzReuniao.userData.base = 9; scene.add(luzReuniao); luminarias.push(luzReuniao);
+const luzCopa = new THREE.PointLight(0xffc98a, 8, 9, 1.4); luzCopa.position.set(13, 3, 4.9);   // luz da área de descanso luzCopa.userData.base = 8; scene.add(luzCopa); luminarias.push(luzCopa);
 const luzPonto = new THREE.PointLight(0x54d6ff, 6, 5, 1.5); luzPonto.position.set(-9.6, 2.6, 4.6); scene.add(luzPonto);
 
 // ---------- helpers ----------
@@ -347,17 +372,18 @@ function rotuloLocal(txt, x, y, z) {
 }
 
 // ---------- sala ----------
-const piso = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), mat(0x1a2d40, { roughness: .4, metalness: .35 }));
-piso.rotation.x = -Math.PI / 2; piso.position.set(0, 0, .5); piso.receiveShadow = true; scene.add(piso);
-const grade = new THREE.GridHelper(24, 48, 0x1f6f8b, 0x163a4a);
-grade.material.transparent = true; grade.material.opacity = .4; grade.position.set(0, .003, .5); scene.add(grade);
+// piso de x -12.1 a 16 e de z -7.1 (parede do fundo) a 10.5 (frente)
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(28.2, 17.8), mat(0x1a2d40, { roughness: .4, metalness: .35 }));
+piso.rotation.x = -Math.PI / 2; piso.position.set(1.95, 0, 1.7); piso.receiveShadow = true; scene.add(piso);
+const grade = new THREE.GridHelper(30, 60, 0x1f6f8b, 0x163a4a);
+grade.material.transparent = true; grade.material.opacity = .4; grade.position.set(2, .003, 1.7); scene.add(grade);
 
 const parede = mat(0x1c3046);
-box(24, 4.6, .2, parede, 0, 2.3, -7.1);
-box(.2, 4.6, 15, parede, -12.1, 2.3, .5);
-box(24, .04, .04, neon(0x54d6ff), 0, .06, -6.98);
-box(24, .04, .04, neon(0x54d6ff), 0, 4.0, -6.98);
-box(.04, .04, 15, neon(0x54d6ff), -11.98, .06, .5);
+box(28.2, 4.6, .2, parede, 1.95, 2.3, -7.1);
+box(.2, 4.6, 17.8, parede, -12.1, 2.3, 1.7);
+box(28.2, .04, .04, neon(0x54d6ff), 1.95, .06, -6.98);
+box(28.2, .04, .04, neon(0x54d6ff), 1.95, 4.0, -6.98);
+box(.04, .04, 17.8, neon(0x54d6ff), -11.98, .06, 1.7);
 
 // telão
 const telao = textura(1024, 440);
@@ -398,10 +424,16 @@ function planta(x, z, s = 1, vaso = 0xdfe6e3, y = 0) {
   scene.add(g); return g;
 }
 const plantas = [
-  planta(-11.3, 7.4, 1.3), planta(5.75, -6.4, 1.0),
-  planta(-5.6, -6.5, 1.0, 0x22303a), planta(6.6, 7.4, 1.0),
-  planta(11.2, -6.5, 1.0), planta(-8.6, 3.8, .9, 0x22303a)
+  planta(-11.3, 9.8, 1.3), planta(5.75, -6.4, 1.0),
+  planta(-5.6, -6.5, 1.0, 0x22303a), planta(4.5, 9.8, 1.0),
+  planta(15.3, -6.5, 1.0), planta(-11.3, 1.5, .9, 0x22303a)
 ];
+// plaquinha no chão na frente de cada ilha
+ILHAS.forEach(({ nome, x, z }) => {
+  const p = placaTexto(nome, '#54d6ff', 768, 96, 54);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .4), new THREE.MeshBasicMaterial({ map: p.t, transparent: true, opacity: .85 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .01, z); scene.add(m);
+});
 
 // ---------- mesas ----------
 const monitores = [];
@@ -458,22 +490,21 @@ aro.rotation.x = -Math.PI / 2; aro.position.set(PONTO.x, .01, PONTO.z); scene.ad
   const vidro = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: .14, roughness: .05, metalness: .2, depthWrite: false });
   const perfil = mat(0x2a3542, { metalness: .7, roughness: .3 });
   const h = 2.8;
-  // parede da frente com porta (vão entre x 6.9 e 7.9)
+  // parede da frente com porta (vão entre x 6.9 e 7.9); a sala vai de x 6.2 a 14.6
   box(.7, h, .04, vidro, 6.55, h / 2, -1.5).castShadow = false;
-  box(3.7, h, .04, vidro, 9.75, h / 2, -1.5).castShadow = false;
+  box(6.7, h, .04, vidro, 11.25, h / 2, -1.5).castShadow = false;
   box(.04, h, 5.5, vidro, 6.2, h / 2, -4.25).castShadow = false;
-  box(.04, h, 5.5, vidro, 11.6, h / 2, -4.25).castShadow = false;
-  [[6.2, -1.5], [6.9, -1.5], [7.9, -1.5], [11.6, -1.5], [6.2, -7], [11.6, -7]].forEach(([x, z]) => box(.06, h, .06, perfil, x, h / 2, z));
-  box(5.4, .05, .05, neon(0xb18cff), 8.9, h, -1.5);
+  box(.04, h, 5.5, vidro, 14.6, h / 2, -4.25).castShadow = false;
+  [[6.2, -1.5], [6.9, -1.5], [7.9, -1.5], [14.6, -1.5], [6.2, -7], [14.6, -7]].forEach(([x, z]) => box(.06, h, .06, perfil, x, h / 2, z));
+  box(8.4, .05, .05, neon(0xb18cff), REUNIAO_X, h, -1.5);
   box(.05, .05, 5.5, neon(0xb18cff), 6.2, h, -4.25);
-  box(.05, .05, 5.5, neon(0xb18cff), 11.6, h, -4.25);
-  // mesa oval
-  const tampo = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .06, 48), mat(0xeef2f4, { roughness: .2 }));
-  tampo.scale.set(1.6, 1, .7); tampo.position.set(9, .76, -4.3); tampo.castShadow = tampo.receiveShadow = true; scene.add(tampo);
-  cil(.12, .2, .74, mat(0x1a2430, { metalness: .6 }), 8.2, .37, -4.3);
-  cil(.12, .2, .74, mat(0x1a2430, { metalness: .6 }), 9.8, .37, -4.3);
+  box(.05, .05, 5.5, neon(0xb18cff), 14.6, h, -4.25);
+  // mesa comprida, para 14 pessoas
+  const tampo = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .06, 64), mat(0xeef2f4, { roughness: .2 }));
+  tampo.scale.set(2.75, 1, .75); tampo.position.set(REUNIAO_X, .76, -4.3); tampo.castShadow = tampo.receiveShadow = true; scene.add(tampo);
+  [-1.4, 0, 1.4].forEach(dx => cil(.12, .2, .74, mat(0x1a2430, { metalness: .6 }), REUNIAO_X + dx, .37, -4.3));
   const fita = new THREE.Mesh(new THREE.TorusGeometry(1, .012, 6, 64), neon(0xb18cff));
-  fita.scale.set(1.6, .7, 1); fita.rotation.x = Math.PI / 2; fita.position.set(9, .73, -4.3); scene.add(fita);
+  fita.scale.set(2.75, .75, 1); fita.rotation.x = Math.PI / 2; fita.position.set(REUNIAO_X, .73, -4.3); scene.add(fita);
   // cadeiras
   ASSENTOS.forEach(s => {
     const c = new THREE.Group(); c.position.copy(s.p); c.rotation.y = s.rot + Math.PI; scene.add(c);   // encosto atrás de quem senta
@@ -482,17 +513,17 @@ aro.rotation.x = -Math.PI / 2; aro.position.set(PONTO.x, .01, PONTO.z); scene.ad
     box(.05, .44, .05, mat(0x101a24, { metalness: .7 }), 0, .22, 0, c);
   });
   // TV e notebook na mesa
-  box(2.2, 1.25, .06, mat(0x05090e, { metalness: .8 }), 9, 1.8, -6.95);
-  planta(11.1, -2.0, .8);
+  box(2.2, 1.25, .06, mat(0x05090e, { metalness: .8 }), REUNIAO_X, 1.8, -6.95);
+  planta(14.1, -2.0, .8);
   planta(6.7, -6.5, .8, 0x22303a);
 }
 const telaReuniao = textura(512, 290);
 const telaReuniaoM = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.18), new THREE.MeshBasicMaterial({ map: telaReuniao.t }));
-telaReuniaoM.position.set(9, 1.8, -6.91); scene.add(telaReuniaoM);
+telaReuniaoM.position.set(REUNIAO_X, 1.8, -6.91); scene.add(telaReuniaoM);
 const avisoReuniao = textura(512, 96);
 const avisoReuniaoM = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .26), new THREE.MeshBasicMaterial({ map: avisoReuniao.t, transparent: true }));
-avisoReuniaoM.position.set(9.6, 2.35, -1.47); scene.add(avisoReuniaoM);
-rotuloLocal('SALA DE REUNIÃO', 9, 3.2, -1.5);
+avisoReuniaoM.position.set(REUNIAO_X + .6, 2.35, -1.47); scene.add(avisoReuniaoM);
+rotuloLocal('SALA DE REUNIÃO', REUNIAO_X, 3.2, -1.5);
 
 // ---------- copa: café, pipoca e snacks (canto do fundo, à esquerda, de frente para a sala) ----------
 const copa = new THREE.Group(); copa.position.set(-8.6, 0, -6.6); scene.add(copa);   // fundo à esquerda, de frente para a sala
@@ -562,26 +593,29 @@ placaCafeM.position.set(.6, 2.0, -.35); copa.add(placaCafeM);
   const pm = new THREE.Mesh(new THREE.PlaneGeometry(.8, .25), new THREE.MeshBasicMaterial({ map: ps.t, transparent: true }));
   pm.position.set(0, 2.15, .41); s.add(pm);
 }
-// área de descanso no canto da frente à direita: dois sofás frente a frente, duas poltronas e mesinha
+// área de descanso no canto da frente à direita: dois sofás frente a frente, duas poltronas e mesinha.
+// Montada em volta de (9, 5.05) e deslocada inteira por DESCANSO_D; o corredor da frente passa entre os sofás.
+const DESCANSO_D = V(4, 0, 1.4);
 {
+  const g = new THREE.Group(); g.position.copy(DESCANSO_D); scene.add(g);
   const tecido = mat(0x34506a), braco = mat(0x2b4359), almofadas = [0xe3b448, 0xff7eb6, 0x54d6ff, 0x5fe08f];
-  box(4.2, .02, 3.8, mat(0x2c4a52, { roughness: .9 }), 9, .011, 5.05).castShadow = false;
+  box(4.2, .02, 3.8, mat(0x2c4a52, { roughness: .9 }), 9, .011, 5.05, g).castShadow = false;
   // sofá do fundo, virado para a frente
-  box(2.6, .42, .9, tecido, 9, .31, 3.45); box(2.6, .6, .22, tecido, 9, .72, 3.0);
-  box(.25, .55, .9, braco, 7.6, .4, 3.45); box(.25, .55, .9, braco, 10.4, .4, 3.45);
-  box(.55, .22, .45, mat(almofadas[0]), 8.3, .62, 3.2); box(.55, .22, .45, mat(almofadas[1]), 9.7, .62, 3.2);
+  box(2.6, .42, .9, tecido, 9, .31, 3.45, g); box(2.6, .6, .22, tecido, 9, .72, 3.0, g);
+  box(.25, .55, .9, braco, 7.6, .4, 3.45, g); box(.25, .55, .9, braco, 10.4, .4, 3.45, g);
+  box(.55, .22, .45, mat(almofadas[0]), 8.3, .62, 3.2, g); box(.55, .22, .45, mat(almofadas[1]), 9.7, .62, 3.2, g);
   // sofá da frente, virado para o fundo
-  box(2.6, .42, .9, tecido, 9, .31, 6.65); box(2.6, .6, .22, tecido, 9, .72, 7.1);
-  box(.25, .55, .9, braco, 7.6, .4, 6.65); box(.25, .55, .9, braco, 10.4, .4, 6.65);
-  box(.55, .22, .45, mat(almofadas[2]), 8.3, .62, 6.9); box(.55, .22, .45, mat(almofadas[3]), 9.7, .62, 6.9);
+  box(2.6, .42, .9, tecido, 9, .31, 6.65, g); box(2.6, .6, .22, tecido, 9, .72, 7.1, g);
+  box(.25, .55, .9, braco, 7.6, .4, 6.65, g); box(.25, .55, .9, braco, 10.4, .4, 6.65, g);
+  box(.55, .22, .45, mat(almofadas[2]), 8.3, .62, 6.9, g); box(.55, .22, .45, mat(almofadas[3]), 9.7, .62, 6.9, g);
   // poltronas nas laterais
-  box(.9, .42, .9, tecido, 6.95, .31, 5.05); box(.22, .6, .9, tecido, 6.5, .72, 5.05);
-  box(.9, .42, .9, tecido, 11.05, .31, 5.05); box(.22, .6, .9, tecido, 11.5, .72, 5.05);
+  box(.9, .42, .9, tecido, 6.95, .31, 5.05, g); box(.22, .6, .9, tecido, 6.5, .72, 5.05, g);
+  box(.9, .42, .9, tecido, 11.05, .31, 5.05, g); box(.22, .6, .9, tecido, 11.5, .72, 5.05, g);
   // mesinha de centro
-  cil(.55, .55, .04, mat(0xeef2f4, { roughness: .2 }), 9, .45, 5.05); cil(.05, .12, .43, mat(0x1a2430, { metalness: .6 }), 9, .22, 5.05);
-  planta(11.4, 7.4, 1.1, 0x22303a);
+  cil(.55, .55, .04, mat(0xeef2f4, { roughness: .2 }), 9, .45, 5.05, g); cil(.05, .12, .43, mat(0x1a2430, { metalness: .6 }), 9, .22, 5.05, g);
+  planta(11.4 + DESCANSO_D.x, 7.4 + DESCANSO_D.z, 1.1, 0x22303a);
 }rotuloLocal('COPA', -9.2, 3.0, -5.9);
-rotuloLocal('DESCANSO', 9, 2.4, 5.05);
+rotuloLocal('DESCANSO', 9 + DESCANSO_D.x, 2.4, 5.05 + DESCANSO_D.z);
 
 // ---------- quadro da frase do dia (parede do fundo, de frente para a sala) ----------
 // "Frases desmotivacionais": uma por dia, na ordem da lista, sempre a mesma para o mesmo dia.
@@ -821,7 +855,8 @@ function criarBoneco(a) {
 
 const bonecos = new Map();
 let equipe = [];
-let selecionado = null;
+let selecionado = null, sobre = null;
+const COM_NOME = new Set(['trabalhando', 'reuniao', 'esperando', 'concluido']);
 
 // ---------- caminhos ----------
 // Todo deslocamento passa pelo "pé da mesa" (pe) de cada agente: lugar A -> pe -> lugar B.
@@ -833,9 +868,9 @@ function ida(a, lugar) {
     case 'pe': return [];
     case 'cadeira': return [{ p: V(x, 0, z + .75) }];
     // copa no fundo à esquerda: sobe pelo vão da mesa até o corredor do fundo e segue até a bancada
-    case 'cafe': return [V(p.x, 0, FUNDO_Z), V(CAFE_PE.x, 0, FUNDO_Z), CAFE_PE.clone()].map(p => ({ p }));
-    case 'snack': return [V(p.x, 0, FUNDO_Z), V(SNACK_PE.x, 0, FUNDO_Z), SNACK_PE.clone()].map(p => ({ p }));
-    case 'pipoca': return [V(p.x, 0, FUNDO_Z), V(PIPOCA_PE.x, 0, FUNDO_Z), PIPOCA_PE.clone()].map(p => ({ p }));
+    case 'cafe': return [...ateFundo(p), V(CAFE_PE.x, 0, FUNDO_Z), CAFE_PE.clone()].map(p => ({ p }));
+    case 'snack': return [...ateFundo(p), V(SNACK_PE.x, 0, FUNDO_Z), SNACK_PE.clone()].map(p => ({ p }));
+    case 'pipoca': return [...ateFundo(p), V(PIPOCA_PE.x, 0, FUNDO_Z), PIPOCA_PE.clone()].map(p => ({ p }));
     case 'reuniao': {
       const s = ASSENTOS[a.mesa % ASSENTOS.length];
       const base = [...corredor, V(7.4, 0, CORR_Z), V(7.4, 0, -2.3)];
@@ -904,15 +939,16 @@ function lugarDesejado(a, b, agora) {
 // ---------- lazer de quem está livre ----------
 // Um "agendador" escolhe de tempos em tempos quem levanta, para nunca ficar todo mundo andando:
 // no máximo 2 pessoas em movimento e cada uma descansa no PC entre uma volta e outra.
-const SOFA_Z = 6.3;
-const SOFA = [8.1, 9.9];
+const SOFA_Z = 6.3 + DESCANSO_D.z;
+const SOFA = [8.1 + DESCANSO_D.x, 9.9 + DESCANSO_D.x];
 const PASSEIOS = [
   { p: V(-1.5, 0, -5.9), rot: Math.PI },      // olhando o telão
   { p: V(-10.6, 0, -3.4), rot: -Math.PI / 2 }, // olhando o jardim vertical
   { p: V(3.85, 0, -5.4), rot: Math.PI },      // lendo a frase do dia
-  { p: V(-6.2, 0, 4.3), rot: 0 }              // perto da entrada
+  { p: V(-10.4, 0, 6.4), rot: -Math.PI / 2 }  // perto da entrada
 ];
-const RODAS = [[V(-4.6, 0, 6.4), V(-3.8, 0, 6.4)], [V(1.4, 0, 6.4), V(2.2, 0, 6.4)], [V(5.6, 0, 6.4), V(6.4, 0, 6.4)]];
+// rodas de conversa: nos vãos entre as ilhas, no corredor da frente, e na frente da ilha de dados
+const RODAS = [[V(-4.5, 0, 5.5), V(-3.7, 0, 5.5)], [V(2.7, 0, 5.5), V(3.5, 0, 5.5)], [V(1.6, 0, 8.6), V(2.4, 0, 8.6)]];
 
 function voltarAoPc(b, agora) {
   b.livreAlvo = 'pe'; b.livreAte = 0;
@@ -1107,7 +1143,9 @@ function atualizarBoneco(a, b, t, dt, agora) {
     }
   }
   const visivel = !(b.lugar === 'fora' && !b.passos.length);
-  b.raiz.visible = b.rot.visible = visivel;
+  b.raiz.visible = visivel;
+  // nome só de quem está em atividade; os outros aparecem ao passar o mouse ou clicar
+  b.rot.visible = visivel && (COM_NOME.has(st) || selecionado === a.id || sobre === a.id);
   b.balao.visible = visivel && agora < b.balaoAte;
   if (!visivel) return;
 
@@ -1272,9 +1310,9 @@ function desenharTelas(t) {
 
 // ---------- câmera: atalhos ----------
 const VISTAS = {
-  geral: { pos: V(9, 11, 17), alvo: V(0, .8, 0) },
+  geral: { pos: V(12, 15, 22), alvo: V(2, .8, 1.5) },
   ponto: { pos: V(-7.6, 2.8, 6.8), alvo: V(-11.4, 1.2, 4.6) },
-  reuniao: { pos: V(5.2, 5.2, 2.6), alvo: V(9, .8, -4.3) },
+  reuniao: { pos: V(7.4, 5.6, 3.2), alvo: V(REUNIAO_X, .8, -4.3) },
   copa: { pos: V(-8.4, 3.6, -0.6), alvo: V(-9, .9, -6.6) },
   quadro: { pos: V(5.1, 2.3, -1.6), alvo: V(5.1, 2.2, -6.9) }   // um pouco à direita, para o painel da equipe não cobrir o quadro
 };
@@ -1316,7 +1354,7 @@ const FALAS_LOURDES = ['Quem quer um biscoitinho?', 'Não esquece de beber água
 const FALAS_LIMPEZA = ['Deixa eu dar uma varridinha aqui.', 'Olha a sujeira, gente!', 'Levanta o pé, meu filho.', 'Escritório limpo, cabeça limpa.'];
 const GRATIDAO = ['Valeu, Lourdes!', 'Salvou meu dia!', 'Obrigada, Lourdes!', 'Era disso que eu precisava.'];
 // vãos entre as mesas, onde dá para andar e varrer
-const VAOS = [-7.5, -4.5, -1.5, 1.5, 4.5];
+const VAOS = [-4.1, -.5, 3.1];   // vãos entre e dentro das ilhas
 const LOURDES_VEL = 1.15;
 let lourdesFase = 'casa', lourdesAte = performance.now() + 15000;
 let lourdesProximoCafe = performance.now() + 20000, lourdesConversa = performance.now() + 45000;
@@ -1324,12 +1362,12 @@ let lourdesPassos = [], lourdesDepois = null, lourdesOlhar = null, entrega = nul
 
 function lourdesIr(destino, depois) {
   const saida = V(LOURDES_CASA.x, 0, FUNDO_Z);
-  lourdesPassos = [saida, V(destino.x, 0, FUNDO_Z), destino.clone()];
+  lourdesPassos = [saida, ...ateFundo(destino).reverse(), destino.clone()];
   lourdesFase = 'andando'; lourdesDepois = depois;
 }
 function lourdesVoltar() {
   const p = lourdes.raiz.position;
-  lourdesPassos = [V(p.x, 0, FUNDO_Z), V(LOURDES_CASA.x, 0, FUNDO_Z), LOURDES_CASA.clone()];
+  lourdesPassos = [...ateFundo(p), V(LOURDES_CASA.x, 0, FUNDO_Z), LOURDES_CASA.clone()];
   lourdesFase = 'andando'; lourdesDepois = () => { lourdesFase = 'casa'; lourdesAte = performance.now() + 15000 + Math.random() * 25000; };
 }
 function lourdesEscolherTarefa(agora) {
@@ -1361,7 +1399,8 @@ function lourdesEscolherTarefa(agora) {
 
 function cuidarDaLourdes(t, agora) {
   const visivel = expedienteAtual !== false;
-  lourdes.raiz.visible = lourdes.rot.visible = visivel;
+  lourdes.raiz.visible = visivel;
+  lourdes.rot.visible = visivel && sobre === 'lourdes';
   lourdes.balao.visible = visivel && agora < lourdes.balaoAte;
   if (!visivel) return;
   lourdes.balao.position.y = 2.75;
@@ -1472,7 +1511,19 @@ function focar(id) {
   document.querySelectorAll('.ficha').forEach(f => f.classList.toggle('sel', f.dataset.id === id));
 }
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-let baixo = null;
+let baixo = null, ultimoSobre = 0;
+// passar o mouse sobre um boneco mostra o nome dele
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.buttons || performance.now() - ultimoSobre < 80) return;
+  ultimoSobre = performance.now();
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const alvos = [...bonecos.values()].filter(b => b.raiz.visible).map(b => b.raiz);
+  if (lourdes.raiz.visible) alvos.push(lourdes.raiz);
+  const hit = ray.intersectObjects(alvos, true)[0];
+  sobre = hit ? hit.object.userData.agenteId : null;
+  renderer.domElement.style.cursor = sobre && sobre !== 'lourdes' ? 'pointer' : '';
+});
 renderer.domElement.addEventListener('pointerdown', e => { baixo = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!baixo || Math.hypot(e.clientX - baixo[0], e.clientY - baixo[1]) > 5) return;
