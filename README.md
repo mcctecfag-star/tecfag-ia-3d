@@ -11,7 +11,7 @@ Sala 3D onde a equipe de agentes de IA da Tecfag aparece trabalhando.
 
 | Nome | Função | Entra em ação quando… |
 |---|---|---|
-| Rafa | Tráfego (Meta e Google Ads) | campanha, CPL, palavras-chave, gargalos; skills de tráfego; conector Meta Ads |
+| Rafa | Tráfego (Meta e Google Ads) | campanha, CPL, palavras-chave; investiga o que a Lê e o Manu apontam, propõe e executa depois do OK; skills de tráfego; conector Meta Ads |
 | Bia | Copy | copy, ganchos, roteiro, legenda; skill copy-tecfag |
 | Nina | Curadoria de criativos | criativos, carrossel, estáticos; skill de curadoria |
 | Léo | Comercial | CRM, propostas, funil de vendas; conector de CRM |
@@ -22,7 +22,10 @@ Sala 3D onde a equipe de agentes de IA da Tecfag aparece trabalhando.
 | Beto | Rotina | tarefas agendadas e recorrentes |
 | Vivi | E-commerce | e-commerce, VTEX, loja virtual, vendas do site |
 | Joy | Revisão de design | sempre que o Caio produz algo (motion, estático, carrossel, edição de imagem) |
-| Lê | Revisão de campanhas | sempre que o Rafa sobe ou altera campanha, conjunto, anúncio ou criativo |
+| Lê | Revisão e auditoria de campanhas | sempre que o Rafa sobe ou altera campanha, conjunto, anúncio ou criativo; toda segunda, audita a configuração das contas (skill auditoria-configuracao) |
+| Manu | Auditoria de verba e funil | gargalo, verba, onde o funil trava; toda segunda, parte das vendas e aponta se o dinheiro está no lugar certo (skills auditoria-verba-funil e diagnostico-gargalos) |
+
+**Ciclo de auditoria:** a Lê (configuração) e o Manu (verba e funil) só **apontam**. O dono da camada investiga e propõe (Rafa no tráfego, Ana/Vivi na LP, Téo no rastreamento, Léo/Duda no comercial), a Letícia aprova, o Rafa executa e a Lê revisa e mede em 7 e 14 dias. Quando os dois apontam a mesma campanha, a verba (Manu) decide primeiro. A Letícia recebe um relatório único.
 
 **Revisão antes de entregar:** quando o Caio ou o Rafa fazem algo, o gancho de fim do Claude Code segura a entrega e pede a revisão da Joy ou da Lê, com a lista do que conferir (campos `revisa` e `confere` em `equipe.json`). A Lê só entra quando o Rafa sobe ou altera algo (`quandoFerramenta` e `quandoPedido`), não em análises. A revisão termina com um parágrafo "Revisão da Joy:" ou "Revisão da Lê:".
 
