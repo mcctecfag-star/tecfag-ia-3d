@@ -277,6 +277,8 @@ const ASSENTOS = LUGARES.map(x => ({ p: V(x, 0, -3.05), rot: Math.PI, frente: tr
 // ---------- relógio e expediente ----------
 // Para testar: ?hora=07:59 (e opcional &dia=1 a 5). ?demo=1 mostra status de exemplo.
 const qs = new URLSearchParams(location.search);
+// Natal: liga sozinho de 1º de dezembro a 6 de janeiro; ?natal=1 ou ?natal=0 força
+const NATAL = qs.has('natal') ? qs.get('natal') !== '0' : (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); })();
 let deslocamento = 0;
 if (qs.get('hora')) {
   const [hh, mm] = qs.get('hora').split(':').map(Number);
@@ -425,7 +427,7 @@ function planta(x, z, s = 1, vaso = 0xdfe6e3, y = 0) {
 }
 const plantas = [
   planta(-11.3, 9.8, 1.3), planta(5.75, -6.4, 1.0),
-  planta(-5.6, -6.5, 1.0, 0x22303a), planta(4.5, 9.8, 1.0),
+  planta(-5.6, -6.5, 1.0, 0x22303a), planta(NATAL ? 15.2 : 4.5, 9.8, 1.0),   // no Natal a árvore fica no lugar deste vaso
   planta(15.3, -6.5, 1.0), planta(-11.3, 1.5, .9, 0x22303a)
 ];
 // plaquinha no chão na frente de cada ilha
@@ -696,6 +698,82 @@ pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
 const particulas = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x54d6ff, size: .04, transparent: true, opacity: .5 }));
 scene.add(particulas);
 
+// ---------- Natal ----------
+const natal = { neve: null, velNeve: null, lampadas: [], estrela: null, luz: null };
+if (NATAL) {
+  particulas.visible = false;
+  // neve caindo pela sala inteira
+  const nn = 1400, np3 = new Float32Array(nn * 3);
+  natal.velNeve = new Float32Array(nn);
+  for (let i = 0; i < nn; i++) {
+    np3[i * 3] = -12 + Math.random() * 28; np3[i * 3 + 1] = Math.random() * 4.6; np3[i * 3 + 2] = -7 + Math.random() * 17.5;
+    natal.velNeve[i] = .25 + Math.random() * .35;
+  }
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(np3, 3));
+  const floco = textura(32, 32);
+  const gr = floco.g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  floco.g.fillStyle = gr; floco.g.fillRect(0, 0, 32, 32);
+  natal.neve = new THREE.Points(ng, new THREE.PointsMaterial({ map: floco.t, size: .09, transparent: true, opacity: .9, depthWrite: false }));
+  scene.add(natal.neve);
+
+  // lâmpadas coloridas (piscam no loop)
+  const CORES = [0xff3b3b, 0xffd23b, 0x3bff7a, 0x3bb4ff, 0xff7ad9];
+  const lampada = (x, y, z, i, pai = scene, r = .045) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color: CORES[i % CORES.length] }));
+    m.position.set(x, y, z); m.userData.cor = CORES[i % CORES.length]; m.userData.fase = i; pai.add(m); natal.lampadas.push(m); return m;
+  };
+  // varal de luzes no alto da parede do fundo e da esquerda, com fio caindo em curva
+  for (let i = 0; i <= 140; i++) { const x = -11.9 + i * .2; lampada(x, 4.25 - Math.abs(Math.sin(i * Math.PI / 10)) * .25, -6.9, i); }
+  for (let i = 0; i <= 88; i++) { const z = -6.9 + i * .2; lampada(-11.9, 4.25 - Math.abs(Math.sin(i * Math.PI / 10)) * .25, z, i + 2); }
+
+  // árvore de Natal na frente, no meio da sala
+  const arv = new THREE.Group(); arv.position.set(4.5, 0, 9.6); scene.add(arv);
+  cil(.12, .15, .5, mat(0x6b4a2f, { roughness: .9 }), 0, .25, 0, arv);
+  cil(.45, .38, .35, mat(0xc0392b, { roughness: .5 }), 0, .17, 0, arv);
+  const verde = mat(0x1f7a3d, { roughness: .8, flatShading: true });
+  [[1.15, 1.1, .95], [.92, 1.0, 1.55], [.68, .9, 2.1], [.42, .75, 2.6]].forEach(([r, h, y]) => {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), verde); c.position.y = y; c.castShadow = true; arv.add(c);
+  });
+  const bolas = [0xd62828, 0xf7c548, 0x4ea8de, 0xe0e0e0];
+  for (let i = 0; i < 46; i++) {
+    const y = .7 + (i / 46) * 2.2, a = i * 2.39, r = (1 - (y - .5) / 2.6) * 1.05 + .02;
+    if (i % 2) lampada(Math.cos(a) * r, y, Math.sin(a) * r, i, arv, .05);
+    else { const b = new THREE.Mesh(new THREE.SphereGeometry(.075, 12, 10), mat(bolas[i % 4], { metalness: .6, roughness: .25 })); b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); arv.add(b); }
+  }
+  const est = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .1 : .24; i ? est.lineTo(Math.cos(a) * r, Math.sin(a) * r) : est.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  natal.estrela = new THREE.Mesh(new THREE.ExtrudeGeometry(est, { depth: .05, bevelEnabled: false }), neon(0xffd23b));
+  natal.estrela.position.set(0, 3.12, -.025); arv.add(natal.estrela);
+  natal.luz = new THREE.PointLight(0xffb86b, 6, 6, 1.5); natal.luz.position.set(0, 2, .6); arv.add(natal.luz);
+  // presentes
+  [[.7, .2, .1, 0x3a86ff, 0xffd23b], [-.55, .5, .2, 0xd62828, 0xffffff], [.1, .85, -.4, 0x2a9d8f, 0xd62828], [-.8, -.4, .9, 0xf7c548, 0x3a86ff]].forEach(([x, z, rot, cor, fita], i) => {
+    const s = .32 + (i % 2) * .1, p = new THREE.Group(); p.position.set(x, s / 2, z); p.rotation.y = rot; arv.add(p);
+    box(s, s, s, mat(cor), 0, 0, 0, p);
+    box(s + .01, s + .01, .06, mat(fita), 0, 0, 0, p); box(.06, s + .01, s + .01, mat(fita), 0, 0, 0, p);
+  });
+
+  // guirlanda na porta da sala de reunião e na parede do fundo
+  const guirlanda = (x, y, z) => {
+    const g = new THREE.Mesh(new THREE.TorusGeometry(.32, .09, 8, 24), mat(0x1f7a3d, { flatShading: true })); g.position.set(x, y, z); scene.add(g);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; lampada(x + Math.cos(a) * .32, y + Math.sin(a) * .32, z + .08, i, scene, .035); }
+    const laco = new THREE.Mesh(new THREE.ConeGeometry(.1, .18, 4), mat(0xd62828)); laco.position.set(x, y - .32, z + .08); laco.rotation.z = Math.PI; scene.add(laco);
+  };
+  guirlanda(-7, 2.6, -6.95); guirlanda(9.8, 2.9, -6.93);
+}
+// gorro de Papai Noel por cima do cabelo
+function gorro(pai, estilo) {
+  const y = estilo === 'afro' ? 1.86 : estilo === 'cacheado' ? 1.72 : estilo === 'coque' ? 1.7 : 1.66;
+  const s = estilo === 'afro' ? 1.25 : 1;
+  const g = new THREE.Group(); g.position.set(0, y, -.02); g.rotation.x = -.22; g.scale.setScalar(s); pai.add(g);
+  const vermelho = mat(0xd62828, { roughness: .8 }), branco = mat(0xf4f4f4, { roughness: 1 });
+  const aba = new THREE.Mesh(new THREE.TorusGeometry(.22, .055, 8, 24), branco); aba.rotation.x = Math.PI / 2; g.add(aba);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(.22, .46, 18), vermelho); cone.position.set(.05, .21, 0); cone.rotation.z = -.4; g.add(cone);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(.065, 12, 10), branco); pom.position.set(.14, .43, 0); g.add(pom);
+  g.traverse(o => { o.castShadow = true; });
+  return g;
+}
+
 // ---------- bonecos ----------
 function simbolo(ch, cor) {
   const { g, t } = textura(128, 128);
@@ -804,6 +882,7 @@ function criarBoneco(a) {
   }
   const cab = new THREE.Group(); corpo.add(cab);
   criarCabelo(ap.cabelo || 'curto', cabeloM, cab);
+  if (NATAL) gorro(cab, ap.cabelo || 'curto');
 
   // braços (manga curta, antebraço e mão) e pernas com tênis
   const braco = x => {
@@ -1486,6 +1565,19 @@ function loop() {
     particulas.rotation.y = t * .01;
     plantas.forEach((p, i) => { p.rotation.z = Math.sin(t * .6 + i) * .012; });
     aro.scale.setScalar(1 + Math.sin(t * 3) * .06);
+  }
+  if (NATAL) {
+    const pn = natal.neve.geometry.attributes.position, arr = pn.array, vel = natal.velNeve, k = reduz ? .3 : 1;
+    for (let i = 0; i < vel.length; i++) {
+      arr[i * 3 + 1] -= vel[i] * dt * k;
+      arr[i * 3] += Math.sin(t * .8 + i) * .12 * dt * k;
+      if (arr[i * 3 + 1] < 0) { arr[i * 3 + 1] = 4.6; arr[i * 3] = -12 + Math.random() * 28; arr[i * 3 + 2] = -7 + Math.random() * 17.5; }
+    }
+    pn.needsUpdate = true;
+    const passo = Math.floor(t * 2);
+    natal.lampadas.forEach(l => { l.material.color.setHex((passo + l.userData.fase) % 3 ? l.userData.cor : 0x222222); });
+    natal.estrela.rotation.y = t * .6;
+    natal.luz.intensity = 5 + Math.sin(t * 2) * 1.5;
   }
   luzCafe.material.color.setHex(Math.floor(t * 1.4) % 2 ? 0xff4d4d : 0x551515);
   if (vistaAlvo) {

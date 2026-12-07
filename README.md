@@ -33,6 +33,8 @@ Cada um é chamado pelo nome ("Rafa, …"), pela função ("Tráfego, …"), pel
 
 **A sala:** as mesas ficam em ilhas por área, com plaquinha no chão (Criação, Mídia e auditoria, Dados e operação, Comercial, E-commerce), definidas em `ILHAS`, `COLUNAS`, `FILEIRAS` e `MESAS` no começo de `equipe-3d.html`. A sala de reunião tem 14 lugares. Os nomes só aparecem sobre quem está trabalhando, em reunião, esperando você ou acabou de concluir; os outros aparecem ao passar o mouse ou clicar.
 
+**Natal:** de 1º de dezembro a 6 de janeiro a sala ganha árvore, luzes piscando, guirlandas, neve caindo e gorro de Papai Noel em todo mundo. Para forçar, use `?natal=1` (liga) ou `?natal=0` (desliga).
+
 ## Como funciona
 
 - Os ganchos do Claude Code chamam `agentes-hook.js`, que atualiza `equipe.json` e `equipe.js` quando uma mensagem fala com um agente ("Tráfego, revisa...", "@dados ...", "manda a Curadoria ...").
